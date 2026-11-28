@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useState, type FormEvent } from "react";
+import { lazy, Suspense, useState, type FormEvent, type ReactNode } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import TextField from "@mui/material/TextField";
@@ -14,9 +14,10 @@ import { apiRequest, isSchoolActor, issueMessage, type SchoolActor } from "./cli
 
 const Workspace = lazy(() => import("./workspace").then((module) => ({ default: module.CentralWorkspace })));
 
-export function CentralEntry({ actor, notice, initialView = "overview" }: {
+export function CentralEntry({ actor, notice, logo, initialView = "overview" }: {
   actor?: SchoolActor;
   notice?: string;
+  logo?: ReactNode;
   initialView?: WorkspaceView;
 }) {
   const [refused, setRefused] = useState(false);
@@ -38,7 +39,7 @@ export function CentralEntry({ actor, notice, initialView = "overview" }: {
   if (actor) return <Suspense fallback={<WorkspacePlaceholder view={currentView} />}>
     <Workspace actor={actor} initialView={currentView} />
   </Suspense>;
-  return <EntryForm emailEntry initialError={notice} enter={enter} recovery={<>
+  return <EntryForm emailEntry initialError={notice} enter={enter} logo={logo} recovery={<>
     <Link href="/recuperar" className="font-semibold text-[#185c54]">Activar ou recuperar acesso</Link>
     {refused && <p className="mt-2"><a href="https://lss-admin.vercel.app/" className="font-semibold text-[#185c54]">Abrir o painel de administração</a></p>}
   </>} />;

@@ -40,7 +40,7 @@ export function StudentSearch({ open, selected, label = "Consultar aluno" }: {
         render={(student) => <>
           <div className="min-w-0">
             <strong className="break-words">{student.fullName}</strong>
-            <p className="text-sm text-slate-600">{student.permanentNumber ?? "Número atribuído após a matrícula"}</p>
+            <p className="text-sm text-slate-600">{student.permanentNumber}</p>
           </div>
           <Button onClick={() => open(student)} aria-label={label + " " + student.fullName}
             variant={selected === student.id ? "contained" : "outlined"} size="small">{label}</Button>

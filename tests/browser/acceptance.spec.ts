@@ -213,11 +213,11 @@ for (const role of ["secretaria", "director"] as const) {
     await seed(page, null, true);
     await page.goto("/");
     await page.getByLabel("Utilizador", { exact: false }).fill(role === "secretaria" ? "marta" : "antonio");
-    await page.getByLabel("Palavra-passe", { exact: false }).fill("incorrecta");
+    await page.getByLabel(/^Palavra-passe(?:\s*\*)?$/).fill("incorrecta");
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Entrar no LSS", exact: true }).getByRole("alert")).toContainText("Utilizador ou palavra-passe incorrectos.");
+    await expect(page.getByRole("region", { name: "Entrar", exact: true }).getByRole("alert")).toContainText("Utilizador ou palavra-passe incorrectos.");
     // Public fictional test accounts; no user credentials or remote service.
-    await page.getByLabel("Palavra-passe", { exact: false }).fill(role === "secretaria" ? "Lss!Marta2026" : "Lss!Antonio2026");
+    await page.getByLabel(/^Palavra-passe(?:\s*\*)?$/).fill(role === "secretaria" ? "Lss!Marta2026" : "Lss!Antonio2026");
     await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Início", exact: true })).toBeVisible();
     await navigate(page, "Pagamentos");
@@ -225,7 +225,7 @@ for (const role of ["secretaria", "director"] as const) {
     const saved = await snapshot(page);
     await page.getByRole("complementary", { name: "Navegação principal" })
       .getByRole("button", { name: "Sair", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Entrar no LSS", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Entrar", exact: true })).toBeVisible();
     expect(await snapshot(page)).toEqual(saved);
     expect(await page.evaluate((key) => sessionStorage.getItem(key), demoSessionKey)).toBeNull();
   });

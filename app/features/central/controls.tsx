@@ -51,7 +51,7 @@ export function DateField({ type = "date", ...props }: TextFieldProps) {
 }
 
 export function CommandDialog<T>({
-  title, subtitle, children, close, submit, completed, label = "Guardar", initialDirty = false,
+  title, subtitle, children, close, submit, completed, label = "Guardar", initialDirty = false, canSubmit = true,
 }: {
   title: string;
   subtitle?: string;
@@ -61,6 +61,7 @@ export function CommandDialog<T>({
   completed(result: T): void;
   label?: string;
   initialDirty?: boolean;
+  canSubmit?: boolean;
 }) {
   const formId = useId();
   const command = useCommand();
@@ -68,6 +69,7 @@ export function CommandDialog<T>({
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canSubmit) return;
     const data = new FormData(event.currentTarget);
     const result = await command.run(JSON.stringify(Array.from(data)), (key) => submit(data, key));
     if (result !== undefined) completed(result);
@@ -77,7 +79,7 @@ export function CommandDialog<T>({
     busy={command.busy} dirty={dirty || command.uncertain} onClose={close}
     actions={(cancel) => <>
       <Button onClick={cancel} disabled={command.busy}>Cancelar</Button>
-      <Button type="submit" form={formId} variant="contained" disabled={command.busy}>
+      <Button type="submit" form={formId} variant="contained" disabled={command.busy || !canSubmit}>
         {command.uncertain ? "Confirmar novamente" : label}
       </Button>
     </>}>

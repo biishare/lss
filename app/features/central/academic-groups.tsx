@@ -4,7 +4,7 @@ import { useState } from "react";
 import Button from "@mui/material/Button";
 import { apiRequest } from "./client";
 import { DateField, Heading, Paging, RecordList, ResourceState, Select } from "./controls";
-import { dateLabel, schoolDay } from "./format";
+import { dateLabel, schoolDay, shiftLabels } from "./format";
 import { useRemote } from "./use-remote";
 import type { Year } from "./workspace";
 
@@ -46,7 +46,7 @@ export function AcademicGroups({ year, openStudent }: { year: Year; openStudent(
       <ResourceState {...groups} retry={groups.refresh} />
       {groups.value && <>
         <RecordList rows={groups.value.items} empty="Sem turmas para a classe seleccionada." render={item => <>
-          <div><strong>{item.name}</strong><p className="text-sm text-slate-600">{item.startsAt}–{item.endsAt} · {item.capacity} lugares</p></div>
+          <div><strong>{item.name}</strong><p className="text-sm text-slate-600">{shiftLabels[item.shift]} · {item.capacity} lugares</p></div>
           <Button variant={item.id === groupId ? "contained" : "outlined"} onClick={() => {
             setGroupId(item.id); setRosterPage(1);
           }}>Ver pauta</Button>
@@ -64,7 +64,9 @@ export function AcademicGroups({ year, openStudent }: { year: Year; openStudent(
       <ResourceState {...roster} retry={roster.refresh} />
       {roster.value && <>
         <RecordList rows={roster.value.items} empty="Sem alunos colocados nesta data." render={row => <>
-          <div><strong>{row.person.fullName}</strong><p className="text-sm text-slate-600">N.º de pauta {row.rosterNumber}</p></div>
+          <div><strong>{row.person.fullName}</strong>
+            {row.rosterNumber && <p className="text-sm text-slate-600">N.º na turma {row.rosterNumber}</p>}
+          </div>
           <Button onClick={() => openStudent(row.studentId)}>Consultar ficha</Button>
         </>} />
         <Paging {...roster.value} change={setRosterPage} />

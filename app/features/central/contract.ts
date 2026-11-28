@@ -94,6 +94,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/finance/payment-sheet/classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar as classes com alunos na planilha
+         * @description Devolve, em ordem numérica, as classes do ano lectivo com alunos na pauta da planilha.
+         */
+        get: operations["listFinancePaymentSheetClasses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/finance/groups/{id}/payment-sheet": {
         parameters: {
             query?: never;
@@ -232,7 +252,7 @@ export interface paths {
         /** Consultar recebimentos do aluno */
         get: operations["listFinancePayments"];
         put?: never;
-        /** Confirmar recebimento de numerário */
+        /** Confirmar recebimento */
         post: operations["confirmFinancePayment"];
         delete?: never;
         options?: never;
@@ -266,7 +286,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Prever distribuição de numerário */
+        /** Prever distribuição do pagamento */
         post: operations["previewFinancePayment"];
         delete?: never;
         options?: never;
@@ -588,6 +608,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institution/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consultar o logótipo público da escola */
+        get: operations["getInstitutionBranding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institution": {
         parameters: {
             query?: never;
@@ -743,6 +780,30 @@ export interface paths {
          * @description Secretaria.
          */
         post: operations["createAcademicClass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/grades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar classes já configuradas no ano lectivo
+         * @description Secretaria e Director.
+         */
+        get: operations["listConfiguredClassGrades"];
+        put?: never;
+        /**
+         * Adicionar várias classes a um nível
+         * @description Secretaria. Cria todas as classes numa única operação. Uma classe numerada só pode ser adicionada uma vez por ano lectivo.
+         */
+        post: operations["createAcademicClassGrades"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1513,7 +1574,7 @@ export interface components {
         };
         ApiError: {
             /** @enum {string} */
-            code: "NOT_FOUND" | "INVALID_CHECK_RECORD" | "INTERNAL_ERROR" | "DATABASE_UNAVAILABLE" | "BAD_REQUEST" | "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "INVALID_CURRENT_PASSWORD" | "FORBIDDEN" | "CONFLICT" | "PAYLOAD_TOO_LARGE" | "UNSUPPORTED_IMAGE" | "INVALID_DATA" | "INVALID_IMAGE" | "INVALID_ACCESS_CODE" | "RATE_LIMITED" | "AUTH_UNAVAILABLE" | "MEDIA_UNAVAILABLE" | "COMMAND_CONFLICT" | "DUPLICATE_ENROLLMENT" | "CAPACITY_EXCEEDED" | "ROOM_CONFLICT" | "YEAR_CLOSED" | "POLICY_REQUIRED" | "PREVIEW_STALE" | "INSUFFICIENT_CREDIT" | "MONETARY_LIMIT" | "CASH_ALREADY_OPEN" | "CASH_NOT_OPEN" | "CASH_PREVIOUS_DAY" | "INSUFFICIENT_CASH";
+            code: "NOT_FOUND" | "INVALID_CHECK_RECORD" | "INTERNAL_ERROR" | "DATABASE_UNAVAILABLE" | "BAD_REQUEST" | "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "INVALID_CURRENT_PASSWORD" | "FORBIDDEN" | "CONFLICT" | "PAYLOAD_TOO_LARGE" | "UNSUPPORTED_IMAGE" | "INVALID_DATA" | "INVALID_IMAGE" | "INVALID_ACCESS_CODE" | "RATE_LIMITED" | "AUTH_UNAVAILABLE" | "MEDIA_UNAVAILABLE" | "COMMAND_CONFLICT" | "DUPLICATE_ENROLLMENT" | "CAPACITY_EXCEEDED" | "ROOM_CONFLICT" | "YEAR_CLOSED" | "POLICY_REQUIRED" | "PREVIEW_STALE" | "INSUFFICIENT_CREDIT" | "MONETARY_LIMIT" | "CASH_ALREADY_OPEN" | "CASH_NOT_OPEN" | "INSUFFICIENT_CASH";
             message: string;
             /** Format: uuid */
             requestId: string;
@@ -1782,7 +1843,7 @@ export interface components {
             items: {
                 studentId: string;
                 enrollmentId: string;
-                rosterNumber: string;
+                rosterNumber: string | null;
                 fullName: string;
                 permanentNumber: string;
                 balanceCents: number;
@@ -2208,7 +2269,7 @@ export interface components {
             /** Format: date */
             effectiveOn: string;
             /** @enum {string} */
-            method: "cash" | "mpesa" | "emola" | "transfer" | "deposit" | "multicaixa";
+            method: "cash" | "mpesa" | "emola" | "transfer" | "deposit";
             /** @default null */
             reference: string | null;
             chargeIds: string[];
@@ -2240,7 +2301,7 @@ export interface components {
             /** Format: date */
             effectiveOn: string;
             /** @enum {string} */
-            method: "cash" | "mpesa" | "emola" | "transfer" | "deposit" | "multicaixa";
+            method: "cash" | "mpesa" | "emola" | "transfer" | "deposit";
             /** @default null */
             reference: string | null;
             chargeIds: string[];
@@ -2431,7 +2492,7 @@ export interface components {
             /** Format: date */
             effectiveOn: string;
             /** @enum {string} */
-            method: "cash" | "mpesa" | "emola" | "transfer" | "deposit" | "multicaixa";
+            method: "cash" | "mpesa" | "emola" | "transfer" | "deposit";
             /** @default null */
             reference: string | null;
             chargeIds: string[];
@@ -2746,6 +2807,10 @@ export interface components {
             /** Format: password */
             newPassword: string;
         };
+        InstitutionBranding: {
+            /** Format: uri */
+            logoUrl: string | null;
+        };
         Institution: {
             id: string;
             name: string;
@@ -3012,7 +3077,7 @@ export interface components {
             /** @example Turma A */
             name: string;
             /** @example sala_exemplo */
-            roomId: string;
+            roomId: string | null;
             /** @enum {string} */
             shift: "manha" | "tarde" | "noite";
             /**
@@ -3023,11 +3088,11 @@ export interface components {
              *       5
              *     ]
              */
-            days: number[];
+            days?: number[];
             /** @example 07:30 */
-            startsAt: string;
+            startsAt?: string;
             /** @example 11:00 */
-            endsAt: string;
+            endsAt?: string;
             /** @example 30 */
             capacity: number;
             /** @example classe_exemplo */
@@ -3035,11 +3100,12 @@ export interface components {
             /** @example ano_exemplo */
             yearId: string;
         };
+        /** @description Cria uma turma sem horário. Para compatibilidade, aceita um horário completo com dias, início e fim. */
         CreateAcademicGroup: {
             /** @example Turma A */
             name: string;
             /** @example sala_exemplo */
-            roomId: string;
+            roomId?: string | null;
             /** @enum {string} */
             shift: "manha" | "tarde" | "noite";
             /**
@@ -3050,11 +3116,11 @@ export interface components {
              *       5
              *     ]
              */
-            days: number[];
+            days?: number[];
             /** @example 07:30 */
-            startsAt: string;
+            startsAt?: string;
             /** @example 11:00 */
-            endsAt: string;
+            endsAt?: string;
             /** @example 30 */
             capacity: number;
             /** @example classe_exemplo */
@@ -3064,7 +3130,7 @@ export interface components {
             /** @example Turma A */
             name?: string;
             /** @example sala_exemplo */
-            roomId?: string;
+            roomId?: string | null;
             /** @enum {string} */
             shift?: "manha" | "tarde" | "noite";
             /**
@@ -3257,11 +3323,11 @@ export interface components {
             /** @example turma_exemplo */
             groupId: string;
             /** @example sala_exemplo */
-            roomId: string;
+            roomId: string | null;
             /** @enum {string} */
             shift: "manha" | "tarde" | "noite";
             /** @example 001 */
-            rosterNumber: string;
+            rosterNumber: string | null;
             /**
              * Format: date
              * @example 2027-03-10
@@ -3303,6 +3369,8 @@ export interface components {
             action: "confirm";
             /** @example turma_exemplo */
             groupId: string;
+            /** @example 007 */
+            rosterNumber?: string | null;
             /**
              * Format: date
              * @example 2027-03-10
@@ -3320,6 +3388,8 @@ export interface components {
             effectiveOn: string;
             /** @example turma_exemplo */
             groupId: string;
+            /** @example 007 */
+            rosterNumber?: string | null;
         } | {
             /** @enum {string} */
             action: "withdraw" | "cancel";
@@ -3379,6 +3449,8 @@ export interface components {
             revision: number;
             /** @example turma_exemplo */
             groupId: string;
+            /** @example 007 */
+            rosterNumber?: string | null;
             /**
              * Format: date
              * @example 2027-03-10
@@ -3416,6 +3488,8 @@ export interface components {
             effectiveOn: string;
             /** @example turma_exemplo */
             groupId: string;
+            /** @example 007 */
+            rosterNumber?: string | null;
         };
         EnrollmentTransferred: {
             enrollment: components["schemas"]["AcademicEnrollment"];
@@ -3472,6 +3546,8 @@ export interface components {
              * @example 2026-11-16
              */
             businessDate: string;
+            /** @example 2026-11 */
+            periodMonth?: string;
             /** @enum {string} */
             status: "open" | "closed";
             /** @enum {string} */
@@ -3557,6 +3633,8 @@ export interface components {
                  * @example 2026-11-16
                  */
                 businessDate: string;
+                /** @example 2026-11 */
+                periodMonth?: string;
                 /** @enum {string} */
                 status: "open" | "closed";
                 /** @enum {string} */
@@ -4240,6 +4318,38 @@ export interface operations {
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listFinancePaymentSheetClasses: {
+        parameters: {
+            query: {
+                yearId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Classes disponíveis na planilha. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AcademicClass"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
             422: components["responses"]["Error422"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["Error503"];
@@ -5370,6 +5480,28 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    getInstitutionBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Logótipo configurado para a entrada. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionBranding"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Error503"];
+        };
+    };
     getInstitution: {
         parameters: {
             query?: never;
@@ -5808,6 +5940,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AcademicClass"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            413: components["responses"]["Error413"];
+            422: components["responses"]["Error422"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listConfiguredClassGrades: {
+        parameters: {
+            query: {
+                yearId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pedido concluído. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            grade: number;
+                            levelNames: string[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            422: components["responses"]["Error422"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    createAcademicClassGrades: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A origem deve estar na lista de origens autorizadas da API. */
+                Origin: components["parameters"]["AcademicOrigin"];
+                /** @description Conserva a chave e os dados ao repetir o mesmo comando. O resultado confirmado é reutilizado. */
+                "Idempotency-Key": components["parameters"]["AcademicIdempotency"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    yearId: string;
+                    levelId: string;
+                    grades: number[];
+                };
+            };
+        };
+        responses: {
+            /** @description Registo criado. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AcademicClass"][];
+                    };
                 };
             };
             400: components["responses"]["Error400"];

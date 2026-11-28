@@ -435,8 +435,8 @@ textarea:focus-visible,
   background: white;
 }
 
-.lss-brand-mark { display: none; }
 .lss-institution-label { display: none; }
+.lss-topbar-logo { display: none; }
 .lss-account-label { display: none; }
 .lss-workspace-sidebar { display: none; }
 .lss-workspace-content { --lss-workspace-padding: 16px; min-width: 0; padding: var(--lss-workspace-padding); }
@@ -449,7 +449,6 @@ textarea:focus-visible,
 .lss-skip-link:focus { top: 8px; }
 
 @media (min-width: 600px) {
-  .lss-brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 6px; background: var(--lss-color-primary); color: white; font-size: 12px; font-weight: 700; }
   .lss-account-label { display: block; }
 }
 
@@ -457,6 +456,7 @@ textarea:focus-visible,
   .lss-workspace-topbar { height: 64px; padding-inline: 20px; }
   .lss-shell-grid { min-height: calc(100dvh - 64px); }
   .lss-mobile-menu-button { display: none; }
+  .lss-topbar-logo { display: block; }
   .lss-institution-label { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: var(--lss-color-primary); }
   .lss-workspace-content { --lss-workspace-padding: 24px; }
   .lss-action-row.lss-student-toolbar { max-inline-size: min(100%, var(--lss-card-max)); }
@@ -514,6 +514,47 @@ textarea:focus-visible,
   .lss-task-root *, .lss-task-root { transition-duration: 0ms !important; animation: none !important; scroll-behavior: auto !important; }
 }
 
+.lss-payment-receipt {
+  --receipt-rule: #cbd5e1;
+  --receipt-muted: #475569;
+  max-width: 39rem;
+  margin-inline: auto;
+  color: #0f172a;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.lss-receipt-heading { padding-block: 0.625rem 1.25rem; text-align: center; }
+.lss-receipt-logo { display: block; width: 6.5rem; height: 5rem; margin: 0 auto 0.5rem; object-fit: contain; }
+.lss-receipt-school { font-size: 1.125rem; font-weight: 700; }
+.lss-receipt-heading h3 { margin-top: 1rem; font-size: clamp(1.375rem, 3vw, 1.75rem); font-weight: 750; line-height: 1.2; }
+.lss-receipt-number { margin-top: 0.25rem; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.lss-receipt-secondary { color: var(--receipt-muted); font-size: 0.875em; }
+.lss-receipt-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.875rem clamp(0.75rem, 4vw, 2rem);
+  padding-block: 1rem;
+  border-block: 1px solid var(--receipt-rule);
+}
+.lss-receipt-details dt { color: var(--receipt-muted); font-size: 0.875em; }
+.lss-receipt-details dd { margin-top: 0.125rem; font-weight: 650; }
+.lss-receipt-attendant { grid-column: 2; }
+.lss-receipt-items { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: start; }
+.lss-receipt-items th, .lss-receipt-items td { padding: 0.625rem 0; vertical-align: top; }
+.lss-receipt-items th { border-bottom: 1px solid var(--receipt-rule); font-weight: 700; text-align: start; }
+.lss-receipt-items tr + tr { border-top: 1px solid var(--receipt-rule); }
+.lss-receipt-items th:last-child, .lss-receipt-items td:last-child { width: 36%; padding-inline-start: 0.625rem; text-align: end; }
+.lss-receipt-items .lss-receipt-secondary { display: block; }
+.lss-receipt-amount { font-weight: 700; font-variant-numeric: tabular-nums; }
+.lss-receipt-empty { padding-block: 0.875rem; }
+.lss-receipt-summary { border-top: 1px solid var(--receipt-rule); padding-block: 0.875rem 0.375rem; }
+.lss-receipt-total, .lss-receipt-credit { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
+.lss-receipt-total { font-size: 1.0625rem; font-weight: 750; }
+.lss-receipt-total dd { margin-inline-start: auto; font-size: 1.5rem; font-weight: 750; line-height: 1.2; text-align: end; }
+.lss-receipt-credit { margin-top: 0.375rem; font-size: 0.875em; }
+.lss-receipt-payment-method { margin-top: 0.25rem; text-align: end; }
+
 @media print {
   html, body { background: white !important; }
   body:has(.lss-print-target) * { visibility: hidden !important; }
@@ -537,6 +578,16 @@ textarea:focus-visible,
   .lss-print-target .overflow-x-auto { overflow: visible !important; }
   .lss-report-print table { font-size: 8pt; table-layout: fixed; }
   .lss-print-target th, .lss-print-target td { overflow-wrap: anywhere; padding: 2mm 1mm; }
+  .lss-print-target.lss-payment-receipt { max-width: none; margin: 0; padding: 8mm 10mm !important; font-size: 11pt; }
+  .lss-receipt-heading, .lss-receipt-details, .lss-receipt-summary { break-inside: avoid; }
+  .lss-receipt-logo { width: 29mm; height: 26mm; }
+  .lss-receipt-school { font-size: 13pt; }
+  .lss-receipt-heading h3 { font-size: 20pt; }
+  .lss-receipt-number { font-size: 12pt; }
+  .lss-print-target .lss-receipt-items th, .lss-print-target .lss-receipt-items td { padding: 2.5mm 0; }
+  .lss-print-target .lss-receipt-items th:last-child, .lss-print-target .lss-receipt-items td:last-child { padding-inline-start: 2.5mm; }
+  .lss-receipt-total { font-size: 13pt; }
+  .lss-receipt-total dd { font-size: 18pt; }
 }
 
 .report-cards { display: block; }

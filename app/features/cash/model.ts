@@ -53,11 +53,9 @@ export function cashTotals(openingAmount: number, movements: CashMovement[]): Ca
     expectedCashCents: cents(openingAmount) + (methods.find((item) => item.method === "Numerário")?.netCents ?? 0), methods };
 }
 export function ensureOpenCash(book: CashBook, recordedAt: string, id: string) {
-  const day = schoolToday({ now: () => recordedAt });
   let session = activeCashSession(book);
-  if (session && session.businessDate !== day) throw new Error(`Feche o caixa de ${session.businessDate} antes de registar movimentos de outro dia.`);
   if (!session) {
-    session = { id: `CASH-${id}`, businessDate: day, actorId: cashActor.id, actorName: cashActor.name,
+    session = { id: `CASH-${id}`, businessDate: schoolToday({ now: () => recordedAt }), actorId: cashActor.id, actorName: cashActor.name,
       openedAt: recordedAt, openingAmount: 0, openingMode: "automatic", status: "open" };
     book.sessions.push(session);
   }

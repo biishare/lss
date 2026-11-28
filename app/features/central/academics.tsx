@@ -7,7 +7,7 @@ import TextField from "@mui/material/TextField";
 import { TaskSurface } from "../../components/task-surface";
 import { apiRequest, issueMessage, type Schema } from "./client";
 import { CommandDialog, DateField, Heading, Paging, RecordList, ResourceState, Select } from "./controls";
-import { dateLabel, statuses, text } from "./format";
+import { dateLabel, monthLabel, monthName, statuses, text } from "./format";
 import { useCommand, useRemote } from "./use-remote";
 import { StudentSearch, type Student } from "./students";
 import { AcademicGroups } from "./academic-groups";
@@ -15,6 +15,7 @@ import type { Year } from "./workspace";
 
 type Enrollment = Schema<"AcademicEnrollment">;
 type Group = Schema<"AcademicGroup">;
+type SchoolClass = Schema<"AcademicClass">;
 type EnrollmentAction = "confirm" | "transfer" | "withdraw" | "cancel";
 
 function StudentDialog({ record, close, completed }: {
@@ -40,8 +41,8 @@ const actionLabels = {
   confirm: "Confirmar matrícula", transfer: "Transferir", withdraw: "Registar desistência", cancel: "Anular matrícula",
 } as const;
 
-function EnrollmentDialog({ action, student, year, draft, groups, close, complete }: {
-  action: EnrollmentAction; student: Student; year: Year; draft?: Enrollment; groups: Group[];
+function EnrollmentDialog({ action, student, year, draft, groups, classes, close, complete }: {
+  action: EnrollmentAction; student: Student; year: Year; draft?: Enrollment; groups: Group[]; classes: SchoolClass[];
   close(): void; complete(enrollment: Enrollment): void;
 }) {
   const [record, setRecord] = useState(draft);
@@ -55,9 +56,14 @@ function EnrollmentDialog({ action, student, year, draft, groups, close, complet
   const confirmation = useCommand();
   const initialDate = draft?.enrolledOn ?? year.startsOn;
   const [effective, setEffective] = useState(initialDate);
+  const [firstMonth, setFirstMonth] = useState(draft?.tuitionStartMonth ?? "");
   const isMove = action === "confirm" || action === "transfer";
   const months = year.billingMonths.filter(month => month >= effective.slice(0, 7));
   const formId = "school-enrollment-form";
+  const classNames = new Map(classes.map(item => [item.id, item.name]));
+  const groupLabel = (group: Group) => [classNames.get(group.classId), group.name].filter(Boolean).join(" · ");
+  const availableGroups = groups.filter(group => action !== "transfer" || group.id !== draft?.groupId);
+  const groupsByClass = Map.groupBy(availableGroups, group => group.classId);
 
   async function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,10 +72,11 @@ function EnrollmentDialog({ action, student, year, draft, groups, close, complet
     setError("");
     setWorking(true);
     try {
+      const rosterNumber = isMove ? text(data, "rosterNumber") || null : null;
       const request: Schema<"PreviewEnrollment"> = action === "confirm"
-        ? { action, groupId: text(data, "groupId"), enrolledOn: effective, tuitionStartMonth: text(data, "tuitionStartMonth") }
+        ? { action, groupId: text(data, "groupId"), enrolledOn: effective, tuitionStartMonth: text(data, "tuitionStartMonth"), rosterNumber }
         : action === "transfer"
-          ? { action, groupId: text(data, "groupId"), effectiveOn: effective }
+          ? { action, groupId: text(data, "groupId"), effectiveOn: effective, rosterNumber }
           : { action, effectiveOn: effective };
       const reason = action === "confirm" ? "" : text(data, "reason");
       let enrollment = record;
@@ -100,10 +107,11 @@ function EnrollmentDialog({ action, student, year, draft, groups, close, complet
     const revision = record.revision;
     const result = await confirmation.run(JSON.stringify([params.id, revision, request, reason]), async (key) => {
       if (request.action === "confirm") return apiRequest("POST", "/api/v1/enrollments/{id}/confirm", {
-        params, key, body: { revision, groupId: request.groupId, enrolledOn: request.enrolledOn, tuitionStartMonth: request.tuitionStartMonth },
+        params, key, body: { revision, groupId: request.groupId, enrolledOn: request.enrolledOn,
+          tuitionStartMonth: request.tuitionStartMonth, rosterNumber: request.rosterNumber },
       });
       if (request.action === "transfer") return apiRequest("POST", "/api/v1/enrollments/{id}/transfer", {
-        params, key, body: { revision, groupId: request.groupId, effectiveOn: request.effectiveOn, reason },
+        params, key, body: { revision, groupId: request.groupId, effectiveOn: request.effectiveOn, reason, rosterNumber: request.rosterNumber },
       });
       return apiRequest("POST", request.action === "withdraw" ? "/api/v1/enrollments/{id}/withdraw" : "/api/v1/enrollments/{id}/cancel", {
         params, key, body: { revision, effectiveOn: request.effectiveOn, reason },
@@ -125,25 +133,32 @@ function EnrollmentDialog({ action, student, year, draft, groups, close, complet
     {(error || draftCommand.error || confirmation.error) && <Alert severity="error" sx={{ mb: 2 }}>{error || draftCommand.error || confirmation.error}</Alert>}
     {review && <div className="grid gap-2">
       <p><strong>Data efectiva</strong> {dateLabel(review.result.effectiveOn)}</p>
-      {"group" in review.result && <p><strong>Turma</strong> {review.result.group.name}</p>}
+      {"group" in review.result && <p><strong>Turma</strong> {groupLabel(review.result.group)}</p>}
+      {"rosterNumber" in review.request && review.request.rosterNumber &&
+        <p><strong>Número na turma</strong> {review.request.rosterNumber}</p>}
       {"seatsAvailable" in review.result && <p>Vagas disponíveis {review.result.seatsAvailable}</p>}
-      {"billingMonths" in review.result && <p>Competências {review.result.billingMonths.join(", ") || "—"}</p>}
-      {"monthsStopped" in review.result && <p>Competências interrompidas {review.result.monthsStopped.join(", ") || "—"}</p>}
+      {"billingMonths" in review.result && <p><strong>Meses das propinas</strong> {review.result.billingMonths.map(monthName).join(", ") || "—"}</p>}
+      {"monthsStopped" in review.result && <p><strong>Meses retirados do plano de propinas</strong> {review.result.monthsStopped.map(monthName).join(", ") || "—"}</p>}
       {review.reason && <p><strong>Motivo</strong> {review.reason}</p>}
     </div>}
     <div hidden={Boolean(review)}>
       <form id={formId} className="grid gap-4" onSubmit={preview} onChange={() => setDirty(true)}>
         {isMove && <Select label="Turma" name="groupId" defaultValue={action === "confirm" ? record?.groupId ?? "" : ""} required>
           <option value="">Seleccione uma turma</option>
-          {groups.filter(group => action !== "transfer" || group.id !== draft?.groupId).map(group =>
-            <option key={group.id} value={group.id}>{group.name}</option>)}
+          {[...groupsByClass].map(([classId, classGroups]) =>
+            <optgroup key={classId} label={classNames.get(classId) ?? "Turmas"}>
+              {classGroups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+            </optgroup>)}
         </Select>}
+        {isMove && <TextField label="Número na turma (opcional)" name="rosterNumber"
+          slotProps={{ htmlInput: { inputMode: "numeric", maxLength: 6, pattern: "[0-9]{1,6}" } }} />}
         <DateField label="Data efectiva" name="effectiveOn" value={effective} onChange={(event) => setEffective(event.target.value)} required
           slotProps={{ htmlInput: { min: year.startsOn, max: year.endsOn }, inputLabel: { shrink: true } }} />
         {action === "confirm"
-          ? <Select key={effective.slice(0, 7)} label="Primeira propina" name="tuitionStartMonth" defaultValue={draft?.tuitionStartMonth ?? months[0] ?? ""} required>
-            <option value="">Seleccione a competência</option>
-            {months.map(month => <option key={month} value={month}>{month}</option>)}
+          ? <Select label="Primeira propina" name="tuitionStartMonth" value={months.includes(firstMonth) ? firstMonth : months[0] ?? ""}
+            onChange={event => setFirstMonth(event.target.value)} required>
+            <option value="">Seleccione o mês</option>
+            {months.map(month => <option key={month} value={month}>{monthLabel(month)}</option>)}
           </Select>
           : <TextField label="Motivo" name="reason" required multiline minRows={2} />}
       </form>
@@ -182,8 +197,11 @@ export function Academics({ year, canWrite, selected, selectStudent, openPayment
   const student = useRemote(tab === "students" && selected ? selected : null, (signal) => apiRequest("GET", "/api/v1/students/{id}", { params: { id: selected }, signal }));
   const enrollments = useRemote(tab === "students" && selected && year ? JSON.stringify([selected, year.id, page]) : null, (signal) =>
     apiRequest("GET", "/api/v1/enrollments", { query: { page, limit: 12, studentId: selected, yearId: year!.id }, signal }));
-  const groupList = useRemote(enroll && year ? year.id : null, (signal) =>
-    apiRequest("GET", "/api/v1/groups", { query: { yearId: year!.id, page: 1, limit: 100 }, signal }));
+  const needsPlacement = enroll?.action === "confirm" || enroll?.action === "transfer";
+  const placementCatalog = useRemote(needsPlacement && year ? year.id : null, (signal) => Promise.all([
+    apiRequest("GET", "/api/v1/groups", { query: { yearId: year!.id, page: 1, limit: 100 }, signal }),
+    apiRequest("GET", "/api/v1/classes", { query: { yearId: year!.id, page: 1, limit: 100 }, signal }),
+  ]));
   const previous = useRemote(renewal && selected ? selected : null, (signal) =>
     apiRequest("GET", "/api/v1/students/{id}/enrollments", { params: { id: selected }, query: { page: 1, limit: 100 }, signal }));
 
@@ -269,13 +287,14 @@ export function Academics({ year, canWrite, selected, selectStudent, openPayment
       setNotice("Ficha do aluno guardada.");
     }} />}
     {enroll && year && student.value && (
-      groupList.value
+      !needsPlacement || placementCatalog.value
         ? <EnrollmentDialog action={enroll.action} draft={enroll.record} year={year} student={student.value}
-          groups={groupList.value.items} close={() => { setEnroll(undefined); enrollments.refresh(); }}
+          groups={placementCatalog.value?.[0].items ?? []} classes={placementCatalog.value?.[1].items ?? []}
+          close={() => { setEnroll(undefined); enrollments.refresh(); }}
           complete={(value) => { setEnroll(undefined); enrollments.refresh(); student.refresh();
             setNotice(value.status === "active" ? "Matrícula guardada." : "Estado da matrícula actualizado."); }} />
         : <TaskSurface title="Matrícula" onClose={() => setEnroll(undefined)} actions={(close) => <Button onClick={close}>Fechar</Button>}>
-          <ResourceState {...groupList} retry={groupList.refresh} />
+          <ResourceState {...placementCatalog} retry={placementCatalog.refresh} />
         </TaskSurface>
     )}
   </div>;

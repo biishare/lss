@@ -30,7 +30,6 @@ export function planCash(state: DemoState, command: CashCommand, options: CashOp
     current.differenceCents = difference; current.reason = command.reason.trim(); current.snapshot = { movements: rows, totals, recordedAt: options.recordedAt, adjustmentIds: book.adjustments.map((item) => item.id), schoolName: state.academic?.institution.name ?? "Liceu São Silvestre" };
     return { book, message: "Fecho guardado. O retrato e a contagem ficam preservados.", details: [`Numerário esperado: ${totals.expectedCashCents / 100} MT`, `Contado: ${current.countedAmount} MT`, `Diferença: ${difference / 100} MT`] };
   }
-  if (current.businessDate !== today) throw new Error("Feche o caixa do dia anterior antes de registar novas saídas ou reforços.");
   const amount = cents(command.amount);
   if (!amount || !command.reason.trim() || !command.category.trim()) throw new Error("Indique valor, categoria e motivo.");
   if (!paymentMethods.includes(command.method)) throw new Error("Seleccione uma forma válida.");

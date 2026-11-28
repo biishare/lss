@@ -122,7 +122,7 @@ export function CentralWorkspace({ actor, initialView }: { actor: SchoolActor; i
   }
 
   return <WorkspaceShell activeView={view} accountName={actor.name} roleLabel={canWrite ? "Secretaria" : "Director"}
-    institutionLabel={catalog.value?.[0].name ?? institutionName} year={year?.label ?? ""}
+    institutionLabel={catalog.value?.[0].name ?? institutionName} institutionLogoUrl={catalog.value?.[0].logo?.url} year={year?.label ?? ""}
     collapsed={collapsed} onCollapsedChange={setCollapsed} onNavigate={navigate} onSignOut={() => { void signOut(); }}
     expanded={false} onExpandedChange={() => {}}>
     <div className="grid min-w-0 gap-4">

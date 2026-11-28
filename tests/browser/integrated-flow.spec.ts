@@ -7,9 +7,9 @@ import { formatCurrency } from "../../app/components/school-admin-demo.model";
 // Only the fictional accounts of the isolated local presentation adapter.
 // No session or school data are injected: this exercises the entry boundary.
 async function signIn(page: Page, role: "secretaria" | "director") {
-  await expect(page.getByRole("heading", { name: "Entrar no LSS", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Entrar", exact: true })).toBeVisible();
   await page.getByLabel("Utilizador", { exact: false }).fill(role === "secretaria" ? "marta" : "antonio");
-  await page.getByLabel("Palavra-passe", { exact: false }).fill(role === "secretaria" ? "Lss!Marta2026" : "Lss!Antonio2026");
+  await page.getByLabel(/^Palavra-passe(?:\s*\*)?$/).fill(role === "secretaria" ? "Lss!Marta2026" : "Lss!Antonio2026");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
 }
 
@@ -81,7 +81,7 @@ for (const width of [390, 1440]) {
     } else {
       await page.getByRole("complementary", { name: "Navegação principal" }).getByRole("button", signOut).click();
     }
-    await expect(page.getByRole("heading", { name: "Entrar no LSS", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Entrar", exact: true })).toBeVisible();
     expect(await page.evaluate((key) => sessionStorage.getItem(key), demoSessionKey)).toBeNull();
     expect(await snapshot(page)).toEqual(saved);
     await page.goto("/reports?year=2026");

@@ -6,6 +6,7 @@ import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import useMediaQuery from "@mui/material/useMediaQuery";
+import Image from "next/image";
 import { institutionName, sidebarPreferenceKey, workspaceNavigation } from "../lib/workspace-navigation";
 import type { WorkspaceView } from "./school-admin-demo.model";
 import type { DemoSession } from "../features/demo/demo-session";
@@ -13,6 +14,7 @@ import type { DemoSession } from "../features/demo/demo-session";
 type ShellProps = {
   children: ReactNode;
   institutionLabel?: string;
+  institutionLogoUrl?: string;
   activeView: WorkspaceView;
   accountName: string;
   roleLabel: string;
@@ -27,7 +29,7 @@ type ShellProps = {
 };
 
 const ShellConfiguration = createContext<((props: ShellProps) => void) | null>(null);
-const displayKeys = ["institutionLabel", "activeView", "accountName", "roleLabel", "year", "collapsed", "expandable", "expanded"] as const;
+const displayKeys = ["institutionLabel", "institutionLogoUrl", "activeView", "accountName", "roleLabel", "year", "collapsed", "expandable", "expanded"] as const;
 
 // Own the actual shell above Suspense: loading the workspace replaces only its
 // content, keeping the Drawer, its DOM trigger and focus alive across loading.
@@ -90,7 +92,7 @@ function NavigationIcon({ view }: { view: WorkspaceView | "menu" | "close" | "co
 function WorkspaceShellView({
   children, activeView, accountName, roleLabel, year, collapsed, onCollapsedChange,
   onNavigate, onSignOut, expandable = false, expanded, onExpandedChange,
-  institutionLabel = institutionName,
+  institutionLabel = institutionName, institutionLogoUrl,
 }: ShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const desktop = useMediaQuery("(min-width:1200px)");
@@ -162,7 +164,8 @@ function WorkspaceShellView({
       <header className="lss-workspace-topbar">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           {!expanded && <IconButton ref={triggerRef} className="lss-mobile-menu-button" onClick={() => setDrawerOpen(true)} aria-label="Abrir menu" aria-expanded={drawerOpen} aria-controls={drawerOpen ? "workspace-menu" : undefined}><NavigationIcon view="menu"/></IconButton>}
-          <span className="lss-brand-mark" aria-hidden="true">LSS</span>
+          {institutionLogoUrl && <Image unoptimized src={institutionLogoUrl} width={36} height={36}
+            alt={`Logótipo de ${institutionLabel}`} className="lss-topbar-logo size-9 shrink-0 object-contain" />}
           <div className="min-w-0">
             <p className="lss-institution-label">{institutionLabel}</p>
             <h1 className="truncate text-base font-bold sm:text-lg">{title}</h1>
@@ -176,10 +179,14 @@ function WorkspaceShellView({
 
       <Drawer variant="temporary" open={drawerOpen} onClose={() => setDrawerOpen(false)}
         ModalProps={{ keepMounted: true }}
-        slotProps={{ paper: { id: "workspace-menu", role: "dialog", "aria-modal": true, "aria-labelledby": "workspace-menu-title", sx: { width: "min(288px, calc(100vw - 48px))", p: 2 } } }}
+        slotProps={{ paper: { id: "workspace-menu", role: "dialog", "aria-modal": true, "aria-label": "Navegação", sx: { width: "min(288px, calc(100vw - 48px))", p: 2 } } }}
       >
         <div className="mb-5 flex items-center justify-between gap-3">
-          <h2 id="workspace-menu-title" className="font-bold">Navegação</h2>
+          <div className="flex min-w-0 items-center gap-3">
+            {institutionLogoUrl && <Image unoptimized src={institutionLogoUrl} width={36} height={36}
+              alt="" className="size-9 shrink-0 object-contain" />}
+            <h2 className="min-w-0 break-words text-sm font-bold">{institutionLabel}</h2>
+          </div>
           <IconButton onClick={() => setDrawerOpen(false)} aria-label="Fechar menu"><NavigationIcon view="close"/></IconButton>
         </div>
         {navigation(false)}

@@ -1,12 +1,24 @@
 const schoolClock = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Africa/Maputo", year: "numeric", month: "2-digit", day: "2-digit",
 });
+const monthFormatter = new Intl.DateTimeFormat("pt-MZ", { month: "long", timeZone: "UTC" });
 const integers = new Intl.NumberFormat("pt-MZ");
 
 export function schoolDay() { return schoolClock.format(new Date()); }
 
 export function dateLabel(value: string | null | undefined) {
   return value ? value.slice(0, 10).split("-").reverse().join("/") : "—";
+}
+
+export function monthName(month: string) {
+  const date = new Date(month + "-01T00:00:00Z");
+  if (!Number.isFinite(date.getTime())) return month;
+  const label = monthFormatter.format(date);
+  return label[0].toLocaleUpperCase("pt-MZ") + label.slice(1);
+}
+
+export function monthLabel(month: string) {
+  return `${monthName(month)} de ${month.slice(0, 4)}`;
 }
 
 export function money(cents: number) {
@@ -28,6 +40,8 @@ export const methods = {
   cash: "Numerário", mpesa: "M-Pesa", emola: "e-Mola", transfer: "Transferência bancária",
   deposit: "Depósito", multicaixa: "Multicaixa",
 } as const;
+
+export const shiftLabels = { manha: "Manhã", tarde: "Tarde", noite: "Noite" } as const;
 
 export const statuses: Record<string, string> = {
   active: "Activa", preparing: "Em preparação", open: "Aberto", closed: "Fechado", draft: "Rascunho",
