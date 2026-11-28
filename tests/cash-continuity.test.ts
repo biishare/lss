@@ -38,12 +38,15 @@ test("C03: correcção posterior, até no mesmo milissegundo, preserva o fecho e
   assert.equal(f.state.cashBook!.sessions[0].snapshot!.movements[0].method, "Numerário"); assert.equal(f.report("receipts").total, 1000);
   assert.deepEqual(parseDemoSnapshot(serializeDemoSnapshot(f.state)), f.state);
 });
-test("C04: dia anterior requer fecho, mas guardar comprovativo não movimenta caixa", () => {
-  const f = phase6Fixture(); f.pay(); f.advance("2026-05-06");
-  const raw = f.values.get(demoStorageKey); assert.throws(() => f.pay({ creditOnly: true }), /Feche o caixa/); assert.equal(f.values.get(demoStorageKey), raw);
+test("C04: sessão atravessa meses até ao fecho e comprovativo pendente não movimenta caixa", () => {
+  const f = phase6Fixture(); f.pay(); f.advance("2026-06-06");
   f.run({ kind: "save-proof", draft: f.draft({ monthKey: "apr", method: "Transferência" }), reference: "BANK-NEXT-DAY", note: "Por conferir" }); assert.equal(f.state.cashBook!.movements.length, 1);
-  f.cash({ kind: "close", sessionId: f.state.cashBook!.sessions[0].id, countedAmount: "1000", reason: "" });
-  f.pay({ creditOnly: true }); assert.equal(f.state.cashBook!.sessions.length, 2); assert.equal(f.state.cashBook!.sessions[1].businessDate, "2026-05-06");
+  f.pay({ creditOnly: true });
+  const sessionId = f.state.cashBook!.sessions[0].id;
+  assert.equal(f.state.cashBook!.sessions.length, 1);
+  assert.equal(sessionMovements(f.state.cashBook!, sessionId).length, 2);
+  f.cash({ kind: "close", sessionId, countedAmount: "2000", reason: "" });
+  f.pay({ creditOnly: true }); assert.equal(f.state.cashBook!.sessions.length, 2); assert.equal(f.state.cashBook!.sessions[1].businessDate, "2026-06-06");
 });
 test("C05: gravação atómica e repetição de comando não duplicam a saída", () => {
   const f = phase6Fixture(); f.cash({ kind: "open", openingAmount: "100" });

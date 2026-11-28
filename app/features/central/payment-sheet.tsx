@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Button from "@mui/material/Button";
-import { apiRequest, type Schema } from "./client";
+import { apiRequest, listChoices, type Schema } from "./client";
 import { Heading, Paging, ResourceState, Select } from "./controls";
-import { dateLabel, money, schoolDay } from "./format";
+import { dateLabel, money, monthName, schoolDay } from "./format";
 import { useRemote } from "./use-remote";
 import type { Year } from "./workspace";
 
@@ -19,12 +19,6 @@ export type SheetSelection = {
 };
 
 const periods = { month: "Mês", term: "Trimestre", year: "Ano" } as const;
-const monthFormatter = new Intl.DateTimeFormat("pt-MZ", { month: "long", timeZone: "UTC" });
-
-function monthName(month: string) {
-  const label = monthFormatter.format(new Date(month + "-01T00:00:00Z"));
-  return label[0].toLocaleUpperCase("pt-MZ") + label.slice(1);
-}
 
 const states = {
   unconfigured: { label: "Preço por configurar", color: "bg-amber-50 text-amber-900" },
@@ -55,42 +49,33 @@ function ChargeCell({ row, charge, title, today, open, showTitle = false }: {
 }) {
   if (!charge) return <span className="text-slate-500">Não aplicável</span>;
   const { label, color } = chargeState(charge, today);
-  const status = charge.pendingProof ? label + " · Em análise" : label;
   return <button type="button"
-    aria-label={row.fullName + ", " + title + ", " + status}
-    onClick={() => open({ student: { id: row.studentId, fullName: row.fullName }, title, status, charge })}
+    aria-label={row.fullName + ", " + title + ", " + label}
+    onClick={() => open({ student: { id: row.studentId, fullName: row.fullName }, title, status: label, charge })}
     className={"grid min-h-11 w-full gap-0.5 rounded-lg px-2 py-1.5 text-left leading-snug hover:ring-1 focus-visible:ring-2 focus-visible:ring-teal-700 " + color}>
     {showTitle && <span className="font-semibold [overflow-wrap:anywhere]">{title}</span>}
     <span className={showTitle ? "text-xs" : "font-semibold"}>{label}</span>
-    {charge.pendingProof && <span className="text-xs font-semibold">Em análise</span>}
     {charge.status !== "unconfigured" && charge.outstandingCents > 0 &&
       <span className="text-xs">{money(charge.outstandingCents)}</span>}
   </button>;
 }
 
-async function listChoices<T>(fetchPage: (page: number) => Promise<{ items: T[]; total: number; limit: number }>) {
-  const first = await fetchPage(1);
-  const items = [...first.items];
-  for (let page = 2; page <= Math.ceil(first.total / first.limit); page += 1) {
-    items.push(...(await fetchPage(page)).items);
-  }
-  return items;
-}
-
 export function ClassPaymentSheet({ year, revision, openAccount, openCharge }: {
   year: Year; revision: number; openAccount(id: string): void; openCharge(value: SheetSelection): void;
 }) {
-  const [classId, setClassId] = useState("");
+  const [classChoice, setClassChoice] = useState("");
   const [groupId, setGroupId] = useState("");
   const [page, setPage] = useState(1);
   const [period, setPeriod] = useState<keyof typeof periods>("month");
   const [monthChoice, setMonthChoice] = useState("");
-  const classes = useRemote(year.id, signal => listChoices(page =>
-    apiRequest("GET", "/api/v1/classes", { query: { yearId: year.id, page, limit: 100 }, signal })));
+  const classes = useRemote(year.id, signal =>
+    apiRequest("GET", "/api/v1/finance/payment-sheet/classes", { query: { yearId: year.id }, signal }));
+  const classId = classes.value?.items.some(item => item.id === classChoice) ? classChoice : "";
+  const selectedGroup = classId ? groupId : "";
   const groups = useRemote(classId || null, signal => listChoices(page =>
     apiRequest("GET", "/api/v1/groups", { query: { classId, yearId: year.id, page, limit: 100 }, signal })));
-  const sheet = useRemote(groupId ? JSON.stringify([groupId, page]) : null, signal =>
-    apiRequest("GET", "/api/v1/finance/groups/{id}/payment-sheet", { params: { id: groupId }, query: { page, limit: 100 }, signal }));
+  const sheet = useRemote(selectedGroup ? JSON.stringify([selectedGroup, page]) : null, signal =>
+    apiRequest("GET", "/api/v1/finance/groups/{id}/payment-sheet", { params: { id: selectedGroup }, query: { page, limit: 100 }, signal }));
   const refreshSheet = sheet.refresh;
   const viewedRevision = useRef(revision);
   useEffect(() => {
@@ -111,16 +96,17 @@ export function ClassPaymentSheet({ year, revision, openAccount, openCharge }: {
     <div className="lss-responsive-card grid gap-4" data-wide="true">
       <Heading title="Planilha financeira da turma" detail={data ? "Pauta em " + dateLabel(data.on) : undefined} />
       <ResourceState {...classes} retry={classes.refresh} />
+      {classes.value?.items.length === 0 && <p className="text-sm text-slate-600">Sem classes com alunos na pauta deste ano lectivo.</p>}
       <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Select label="Classe" value={classId} disabled={!classes.value} onChange={event => {
-          setClassId(event.target.value);
+        <Select label="Classe" value={classId} disabled={!classes.value?.items.length} onChange={event => {
+          setClassChoice(event.target.value);
           setGroupId("");
           setPage(1);
         }}>
           <option value="">Seleccione a classe</option>
-          {classes.value?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          {classes.value?.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </Select>
-        <Select label="Turma" value={groupId} disabled={!groups.value?.length} onChange={event => {
+        <Select label="Turma" value={selectedGroup} disabled={!groups.value?.length} onChange={event => {
           setGroupId(event.target.value);
           setPage(1);
         }}>
@@ -164,7 +150,9 @@ export function ClassPaymentSheet({ year, revision, openAccount, openCharge }: {
                 <th scope="row" className="sticky left-0 z-10 max-w-48 border-b border-r border-slate-100 bg-white px-3 py-2 align-top">
                   <button type="button" onClick={() => openAccount(row.studentId)}
                     className="min-h-11 text-left font-semibold text-teal-900 hover:underline focus-visible:outline-2 focus-visible:outline-teal-700">{row.fullName}</button>
-                  <span className="block text-xs font-normal text-slate-600">N.º {row.rosterNumber} · {row.permanentNumber}</span>
+                  <span className="block text-xs font-normal text-slate-600">
+                    {row.rosterNumber && `N.º na turma ${row.rosterNumber} · `}{row.permanentNumber}
+                  </span>
                 </th>
                 <td className={"border-b border-slate-100 p-2 align-top " + widerColumns}>
                   <ChargeCell row={row} charge={registration} title={registration?.label ?? "Inscrição"}

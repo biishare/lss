@@ -8,7 +8,7 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import TextField from "@mui/material/TextField";
 import { TaskSurface } from "../../components/task-surface";
 import { apiRequest, type Schema } from "./client";
-import { CommandDialog, DateField, Heading, Paging, RecordList, ResourceState, Select } from "./controls";
+import { DateField, Heading, Paging, RecordList, ResourceState, Select } from "./controls";
 import { extraChargeTitle, SchoolExtraTask, StudentExtraTask } from "./extra-charges";
 import { cents, dateLabel, methods, money, schoolDay, statuses, text } from "./format";
 import { ClassPaymentSheet, type SheetSelection } from "./payment-sheet";
@@ -20,21 +20,32 @@ import type { Year } from "./workspace";
 
 type Charge = Schema<"FinanceCharge">;
 type Payment = Schema<"FinancePayment">;
-type Proof = Schema<"FinanceProof">;
 type ReceiptData = Schema<"FinanceReceipt">;
-type Mode = "payment" | "proof" | "credit" | "refund" | "extra" | "benefit";
+type PaymentMethod = Schema<"FinancePaymentInput">["method"];
+type Mode = "payment" | "credit" | "refund" | "extra" | "benefit";
 type Operation = { kind: Mode } | { kind: "correction"; payment: Payment } |
-  { kind: "review"; proof: Proof } | { kind: "adjust"; charge: Charge };
+  { kind: "adjust"; charge: Charge };
 
 const labels = {
-  payment: "Registar pagamento", proof: "Registar comprovativo", credit: "Aplicar crédito",
+  payment: "Registar pagamento", credit: "Aplicar crédito",
   refund: "Devolver crédito", extra: extraChargeTitle, benefit: "Registar benefício",
-  correction: "Corrigir pagamento", review: "Conferir comprovativo", adjust: "Ajustar cobrança",
+  correction: "Corrigir pagamento", adjust: "Ajustar cobrança",
 } as const;
 
-function MethodField({ initial = "cash" }: { initial?: keyof typeof methods }) {
+const paymentMethods = {
+  cash: methods.cash,
+  deposit: methods.deposit,
+  transfer: methods.transfer,
+  emola: methods.emola,
+  mpesa: methods.mpesa,
+} satisfies Record<PaymentMethod, string>;
+
+function MethodField({ initial = "cash", allowMulticaixa = initial === "multicaixa" }: {
+  initial?: keyof typeof methods; allowMulticaixa?: boolean;
+}) {
+  const options = allowMulticaixa ? { ...paymentMethods, multicaixa: methods.multicaixa } : paymentMethods;
   return <Select label="Meio de pagamento" name="method" defaultValue={initial} required>
-    {Object.entries(methods).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+    {Object.entries(options).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
   </Select>;
 }
 
@@ -62,9 +73,9 @@ function PaymentFields({ charges, payment, initialChargeId }: { charges: Charge[
   </>;
 }
 
-function paymentInput(studentId: string, data: FormData): Schema<"FinancePaymentInput"> {
+function paymentInput<Method extends keyof typeof methods = PaymentMethod>(studentId: string, data: FormData) {
   return { studentId, amountCents: cents(data.get("amount")), effectiveOn: text(data, "effectiveOn"),
-    method: text(data, "method") as keyof typeof methods, reference: text(data, "reference") || null,
+    method: text(data, "method") as Method, reference: text(data, "reference") || null,
     chargeIds: data.getAll("chargeId").map(String), asCredit: data.has("asCredit") };
 }
 
@@ -96,36 +107,10 @@ function FinanceTask({ op, student, year, charges, initialChargeId, close, chang
     <PaymentFields charges={openCharges} initialChargeId={initialChargeId} />
   </PreviewTask>;
 
-  if (op.kind === "proof") return <CommandDialog {...common}
-    submit={(data, key) => apiRequest("POST", "/api/v1/finance/proofs", { body: { ...paymentInput(studentId, data), evidence: text(data, "evidence") }, key })}
-    completed={() => change("Comprovativo registado para conferência.")}>
-    <PaymentFields charges={openCharges} />
-    <TextField label="Dados do comprovativo" name="evidence" multiline minRows={2} required />
-  </CommandDialog>;
-
-  if (op.kind === "review") {
-    const params = { id: op.proof.id };
-    return <PreviewTask {...common}
-      prepare={data => ({ decision: text(data, "decision") as "confirmed" | "rejected", reason: text(data, "reason") })}
-      preview={async data => data.decision === "confirmed"
-        ? apiRequest("POST", "/api/v1/finance/proofs/{id}/preview", { params }) : null}
-      submit={(body, result, key) => apiRequest("POST", "/api/v1/finance/proofs/{id}/decision", { params, key,
-        body: result ? { decision: "confirmed", reason: body.reason, previewToken: result.previewToken } : { decision: "rejected", reason: body.reason } })}
-      review={result => result ? <PaymentReview result={result} /> : <Alert severity="warning">Confirme a rejeição deste comprovativo.</Alert>}
-      complete={result => change("Conferência registada.", "receipt" in result ? result.receipt : undefined)}>
-      <p>{money(op.proof.intent.amountCents)} · {methods[op.proof.intent.method]} · {dateLabel(op.proof.intent.effectiveOn)}</p>
-      <p className="break-words">{op.proof.evidence}</p>
-      <Select label="Resultado da conferência" name="decision" defaultValue="confirmed" required>
-        <option value="confirmed">Confirmar recebimento</option><option value="rejected">Rejeitar comprovativo</option>
-      </Select>
-      <TextField label="Motivo" name="reason" required />
-    </PreviewTask>;
-  }
-
   if (op.kind === "correction") {
     const params = { id: op.payment.id };
     return <PreviewTask {...common}
-      prepare={data => ({ replacement: paymentInput(studentId, data), reason: text(data, "reason") })}
+      prepare={data => ({ replacement: paymentInput<keyof typeof methods>(studentId, data), reason: text(data, "reason") })}
       preview={body => apiRequest("POST", "/api/v1/finance/payments/{id}/corrections/preview", { params, body })}
       submit={(body, { previewToken }, key) => apiRequest("POST", "/api/v1/finance/payments/{id}/corrections", {
         params, body: { ...body, previewToken }, key,
@@ -157,7 +142,7 @@ function FinanceTask({ op, student, year, charges, initialChargeId, close, chang
     review={result => <PaymentReview result={result} />} complete={() => change("Devolução registada.")}>
     <TextField label="Valor em MT" name="amount" required slotProps={{ htmlInput: { inputMode: "decimal" } }} />
     <DateField label="Data efectiva" name="effectiveOn" defaultValue={schoolDay()} required />
-    <MethodField /><TextField label="Motivo da devolução" name="reason" required />
+    <MethodField allowMulticaixa /><TextField label="Motivo da devolução" name="reason" required />
   </PreviewTask>;
 
   if (op.kind === "adjust") {
@@ -199,8 +184,8 @@ function FinanceTask({ op, student, year, charges, initialChargeId, close, chang
       {["registration", "tuition", "extra"].map(kind => <FormControlLabel key={kind}
         control={<Checkbox name="kindOfCharge" value={kind} />} label={statuses[kind]} />)}
     </fieldset>
-    <DateField label="Competência inicial" name="fromMonth" type="month" defaultValue={year?.billingMonths[0]} required />
-    <DateField label="Competência final" name="throughMonth" type="month" defaultValue={year?.billingMonths.at(-1)} required />
+    <DateField label="Mês inicial do benefício" name="fromMonth" type="month" defaultValue={year?.startsOn.slice(0, 7)} required />
+    <DateField label="Mês final do benefício" name="throughMonth" type="month" defaultValue={year?.endsOn.slice(0, 7)} required />
     <FormControlLabel control={<Checkbox name="retroactive" />} label="Recalcular cobranças emitidas" />
     <TextField label="Referência de autorização" name="authorizationReference" />
     <TextField label="Motivo" name="reason" required />
@@ -271,12 +256,12 @@ export function Payments({ year, canWrite, selected, selectStudent }: {
             <dd className="font-semibold">{money(charge.outstandingCents)}</dd>
           </dl>}
         </TaskSurface>)}
-    {sheetReceipt && <Receipt id={sheetReceipt.id} initial={sheetReceipt} close={() => setSheetReceipt(undefined)} />}
+    {sheetReceipt && <Receipt id={sheetReceipt.id} initial={sheetReceipt} year={year} close={() => setSheetReceipt(undefined)} />}
   </div>;
 }
 
 function StudentPayments({ year, canWrite, selected, onChange }: { year?: Year; canWrite: boolean; selected: string; onChange(): void }) {
-  const [section, setSection] = useState<"charges" | "payments" | "proofs" | "history">("charges");
+  const [section, setSection] = useState<"charges" | "payments" | "history">("charges");
   const [sectionPage, setSectionPage] = useState(1);
   const [op, setOp] = useState<Operation>();
   const [notice, setNotice] = useState("");
@@ -288,13 +273,11 @@ function StudentPayments({ year, canWrite, selected, onChange }: { year?: Year; 
     apiRequest("GET", "/api/v1/finance/charges", { query: { studentId: selected, page: section === "charges" ? sectionPage : 1, limit: 25 }, signal }));
   const payments = useRemote(selected && section === "payments" ? selected + ":" + sectionPage : null, (signal) =>
     apiRequest("GET", "/api/v1/finance/payments", { query: { studentId: selected, page: sectionPage, limit: 12 }, signal }));
-  const proofs = useRemote(selected && section === "proofs" ? selected + ":" + sectionPage : null, (signal) =>
-    apiRequest("GET", "/api/v1/finance/proofs", { query: { studentId: selected, page: sectionPage, limit: 12 }, signal }));
   const history = useRemote(selected && section === "history" ? selected + ":" + sectionPage : null, (signal) =>
     apiRequest("GET", "/api/v1/finance/history", { query: { studentId: selected, page: sectionPage, limit: 12 }, signal }));
-  const financeSections = { charges: "Cobranças", payments: "Recebimentos", proofs: "Comprovativos", history: "Histórico" } as const;
-  const rowData = { charges, payments, proofs, history }[section];
-  const operations: Mode[] = ["payment", "proof", "credit", "refund", "extra", "benefit"];
+  const financeSections = { charges: "Cobranças", payments: "Recebimentos", history: "Histórico" } as const;
+  const rowData = { charges, payments, history }[section];
+  const operations: Mode[] = ["payment", "credit", "refund", "extra", "benefit"];
 
   return <div className="grid gap-4">
     {notice && <Alert severity="success">{notice}</Alert>}
@@ -317,8 +300,7 @@ function StudentPayments({ year, canWrite, selected, onChange }: { year?: Year; 
         <ResourceState {...rowData} retry={rowData.refresh} />
         {section === "charges" && charges.value && <RecordList rows={charges.value.items} empty="Sem cobranças registadas."
           render={charge => <>
-            <div><strong>{charge.label}</strong><p className="text-sm text-slate-600">{charge.competence} · {statuses[charge.status] ?? charge.status}</p>
-              {charge.pendingProof && <p className="text-sm">Aguarda conferência</p>}</div>
+            <div><strong>{charge.label}</strong><p className="text-sm text-slate-600">{charge.competence} · {statuses[charge.status] ?? charge.status}</p></div>
             <div className="flex items-center gap-2"><strong>{charge.status === "unconfigured" ? "Preço por configurar" : money(charge.outstandingCents)}</strong>
               {canWrite && charge.status !== "unconfigured" && charge.issuedAt && charge.status !== "cancelled" &&
                 <Button size="small" onClick={() => setOp({ kind: "adjust", charge })}>Ajustar</Button>}
@@ -332,12 +314,6 @@ function StudentPayments({ year, canWrite, selected, onChange }: { year?: Year; 
               {payment.receiptId && <Button onClick={() => setReceipt({ id: payment.receiptId! })}>Recibo {payment.receiptNumber}</Button>}
               {canWrite && payment.status === "confirmed" && <Button onClick={() => setOp({ kind: "correction", payment })}>Corrigir</Button>}
             </div>
-          </>} />}
-        {section === "proofs" && proofs.value && <RecordList rows={proofs.value.items} empty="Sem comprovativos registados."
-          render={proof => <>
-            <div><strong>{money(proof.intent.amountCents)} · {statuses[proof.status]}</strong>
-              <p className="text-sm text-slate-600">{dateLabel(proof.recordedAt)} · {methods[proof.intent.method]}</p></div>
-            {canWrite && proof.status === "pending" && <Button onClick={() => setOp({ kind: "review", proof })}>Conferir</Button>}
           </>} />}
         {section === "history" && history.value && <RecordList rows={history.value.items} empty="Sem alterações financeiras registadas."
           render={entry => <div><strong>{entry.reason || entry.action}</strong>
@@ -354,12 +330,11 @@ function StudentPayments({ year, canWrite, selected, onChange }: { year?: Year; 
             credit.refresh();
             charges.refresh();
             payments.refresh();
-            proofs.refresh();
             history.refresh();
             onChange();
           }} />
       : <div className="lss-responsive-card"><ResourceState {...charges} retry={charges.refresh} />
           <Button onClick={() => setOp(undefined)}>Cancelar operação</Button></div>)}
-    {receipt && <Receipt id={receipt.id} initial={receipt.initial} close={() => setReceipt(undefined)} />}
+    {receipt && <Receipt id={receipt.id} initial={receipt.initial} year={year} close={() => setReceipt(undefined)} />}
   </div>;
 }

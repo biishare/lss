@@ -27,12 +27,17 @@ Object.assign(process.env, {
 });
 delete process.env.CLOUDINARY_URL;
 const { bootstrapAdmin } = await import(pathToFileURL(resolve(apiCheckout, "src/identity/accounts.ts")).href);
+const { identityModels, INSTITUTION_ID } = await import(pathToFileURL(resolve(apiCheckout, "src/identity/models.ts")).href);
 const { closeMongo } = await import(pathToFileURL(resolve(apiCheckout, "src/services/mongo.ts")).href);
 const { default: api } = await import(pathToFileURL(resolve(apiCheckout, "src/index.ts")).href);
 let listener;
 let next;
 try {
   await bootstrapAdmin({ institutionId: "lss", name: "Administrador de teste", email: "admin@example.test", password });
+  const { Institution } = await identityModels();
+  await Institution.updateOne({ _id: INSTITUTION_ID }, { $set: { logo: {
+    url: "https://assets.lss.example.test/entry-logo.svg", width: 56, height: 56,
+  } } });
   listener = api.listen(4108, "127.0.0.1");
   await once(listener, "listening");
 

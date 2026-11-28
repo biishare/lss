@@ -43,13 +43,13 @@ after(async () => { await domWindow.happyDOM.close(); });
 
 function login() {
   fireEvent.change(screen.getByLabelText("Utilizador", { exact: false }), { target: { value: "antonio" } });
-  fireEvent.change(screen.getByLabelText("Palavra-passe", { exact: false }), { target: { value: "Lss!Antonio2026" } });
+  fireEvent.change(screen.getByLabelText(/^Palavra-passe(?:\s*\*)?$/), { target: { value: "Lss!Antonio2026" } });
   fireEvent.click(screen.getByRole("button", { name: /^Entrar$/ }));
 }
 
 test("o primeiro HTML contém o login, sem ler nem inicializar dados escolares", () => {
   const html = renderToString(<SchoolAdminDemo />);
-  assert.match(html, /Entrar no LSS/);
+  assert.match(html, /<h1[^>]*>Entrar<\/h1>/);
   assert.match(html, /name="username"/);
   assert.match(html, /name="password"/);
   assert.doesNotMatch(html, /A carregar os dados|A preparar o conteúdo/);
@@ -62,9 +62,9 @@ for (const kind of ["empty", "corrupt", "blocked"] as const) {
     if (kind === "corrupt") storage.values.set(demoStorageKey, "{incompleto");
     storage.blocked = kind === "blocked";
     render(<SchoolAdminDemo />);
-    assert.ok(screen.getByRole("heading", { name: "Entrar no LSS" }));
+    assert.ok(screen.getByRole("heading", { name: "Entrar" }));
     fireEvent.change(screen.getByLabelText("Utilizador", { exact: false }), { target: { value: "antonio" } });
-    fireEvent.change(screen.getByLabelText("Palavra-passe", { exact: false }), { target: { value: "incorrecta" } });
+    fireEvent.change(screen.getByLabelText(/^Palavra-passe(?:\s*\*)?$/), { target: { value: "incorrecta" } });
     fireEvent.click(screen.getByRole("button", { name: /^Entrar$/ }));
     await screen.findByText("Utilizador ou palavra-passe incorrectos.");
     assert.equal(storage.reads, 0);
@@ -79,7 +79,7 @@ test("ligação interna conserva o destino após login e só então lê a escola
   storage.values.set(demoStorageKey, JSON.stringify(state));
   window.history.replaceState(null, "", "/payments?year=2026&month=jun&period=month&search=contacto&role=secretaria");
   render(<SchoolAdminDemo />);
-  assert.ok(screen.getByRole("heading", { name: "Entrar no LSS" }));
+  assert.ok(screen.getByRole("heading", { name: "Entrar" }));
   assert.equal(storage.reads, 0);
   login();
   await screen.findByRole("heading", { name: "Planilha financeira da turma" });

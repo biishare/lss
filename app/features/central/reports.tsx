@@ -7,7 +7,7 @@ import { FilterPanel } from "../../components/filter-panel";
 import { PrintDialog } from "../reports/print-view";
 import { apiRequest, issueMessage, requestPath, type Schema } from "./client";
 import { DateField, Heading, Paging, RecordList, ResourceState, Select } from "./controls";
-import { dateLabel, methods, money, schoolDay, statuses } from "./format";
+import { dateLabel, methods, money, monthLabel, schoolDay, statuses } from "./format";
 import { CashDesk } from "./cash";
 import { directorReportDates, type DirectorReport } from "./director-indicators";
 import { Receipt } from "./receipts";
@@ -25,7 +25,8 @@ function defaultFilters(): FilterDraft {
   return { from: today.slice(0, 7) + "-01", to: today, method: "", classId: "", groupId: "" };
 }
 
-function rowLabel(row: ReportRow) {
+function rowLabel(row: ReportRow, kind: ReportKind) {
+  if (kind === "cash" && row.competence) return monthLabel(row.competence);
   return row.studentName ?? row.label ?? (row.date ? dateLabel(row.date) : row.permanentNumber ?? "Registo");
 }
 
@@ -126,7 +127,9 @@ export function Reports({ year, initialReport, canWrite, openStudent }: {
               {catalog.value.items.map(item => <option value={item.kind} key={item.kind}>{item.title}</option>)}
             </Select>
             {detail && <p className="text-sm text-slate-600">{detail.description}</p>}
-            {flags.has("from") && <p className="text-xs text-slate-600">Período {dateLabel(from)} a {dateLabel(to)}</p>}
+            {flags.has("from") && <p className="text-xs text-slate-600">{kind === "cash"
+        ? `${monthLabel(from.slice(0, 7))} a ${monthLabel(to.slice(0, 7))}`
+        : `Período ${dateLabel(from)} a ${dateLabel(to)}`}</p>}
           </>}
         </div>
         {catalog.value && (flags.has("from") || flags.has("method") || classes.value || groups.value) &&
@@ -169,8 +172,8 @@ export function Reports({ year, initialReport, canWrite, openStudent }: {
         {delivery && <p role="status" className="text-sm">A preparar o relatório…</p>}
         <div className="lss-responsive-card grid gap-3" data-wide="true">
           <RecordList rows={report.value.items} empty="Sem registos para os filtros seleccionados." render={row => <>
-            <div><strong>{rowLabel(row)}</strong><p className="text-sm text-slate-600">
-              {[row.date && dateLabel(row.date), row.competence, row.status && (statuses[row.status] ?? row.status)].filter(Boolean).join(" · ")}
+            <div><strong>{rowLabel(row, kind)}</strong><p className="text-sm text-slate-600">
+              {kind !== "cash" && [row.date && dateLabel(row.date), row.competence, row.status && (statuses[row.status] ?? row.status)].filter(Boolean).join(" · ")}
             </p>
             {row.occupied !== undefined && row.capacity !== undefined &&
               <p className="text-sm text-slate-600">Ocupação {row.occupied} de {row.capacity}</p>}
@@ -185,12 +188,12 @@ export function Reports({ year, initialReport, canWrite, openStudent }: {
         </div>
       </section>}
     </>}
-    {receipt && <Receipt id={receipt} close={() => setReceipt(undefined)} />}
+    {receipt && <Receipt id={receipt} year={year} close={() => setReceipt(undefined)} />}
     {print && <PrintDialog title="Prévia do relatório" onClose={() => setPrint(undefined)}>
       <h2 className="text-lg font-bold">{print.meta.schoolName}</h2>
       <p>{print.meta.title} · {dateLabel(print.meta.schoolDate)} · Total {totalOf(print.meta)}</p>
       <table className="mt-4 w-full text-left text-sm"><thead><tr><th>Registo</th><th>Data</th><th>Valor</th></tr></thead>
-        <tbody>{print.rows.map((row) => <tr key={row.id}><td>{rowLabel(row)}</td><td>{dateLabel(row.date)}</td>
+        <tbody>{print.rows.map((row) => <tr key={row.id}><td>{rowLabel(row, print.meta.kind)}</td><td>{dateLabel(row.date)}</td>
           <td>{valueOf(print.meta.unit, row)}</td></tr>)}</tbody>
       </table>
     </PrintDialog>}

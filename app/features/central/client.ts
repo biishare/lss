@@ -88,6 +88,15 @@ export async function apiRequest<M extends Method, P extends RouteFor<M>>(
   return decode(response);
 }
 
+export async function listChoices<T>(fetchPage: (page: number) => Promise<{ items: T[]; total: number; limit: number }>) {
+  const first = await fetchPage(1);
+  const items = [...first.items];
+  for (let page = 2; page <= Math.ceil(first.total / first.limit); page += 1) {
+    items.push(...(await fetchPage(page)).items);
+  }
+  return items;
+}
+
 export function issueMessage(error: unknown, expire = true) {
   if (error instanceof SchoolApiError) {
     if (expire && error.issue.code === "UNAUTHENTICATED") window.location.replace("/?sessao=expirada");
